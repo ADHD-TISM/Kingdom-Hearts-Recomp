@@ -49,4 +49,5 @@ or endorsed by Disney, Square Enix or Sony.
 
 ## License
 
-MIT, for the code in this repository only. See `LICENSE`.
+MIT. See `LICENSE`. It covers only the code in this repository. It grants no rights to
+Kingdom Hearts or any other game data, which is not included.
