@@ -2,14 +2,37 @@
 
 ## State (2026-12-29)
 
-Boots to the title. New Game menu answers the pad. Open:
+Plays from New Game through the opening movie and the Dive to the Heart (weapon choice, both fights, chest, crate,
+barrel, door), the Destiny Islands dream and the fight on the fourth platform. Saving at the first save point and
+loading that save in a fresh start work. All of it by script, none by hand. Open:
 
-1. The title's demo starts the movie overlay (0066621e, frame 4124 without input): call to address 0, ra 00f201e0.
-2. New Game, "Proceed? Yes": what follows is not reached yet.
-3. `sifcmd_23` (import of LIBSSL.IRX) is not implemented. Sound is not checked: no key-ons at the title.
-4. VU programs run in the interpreter: `gen_vu/` is empty. The ELF has no `.vutext`; the code sits in
-   `.DVP.overlay` sections and in VIF MPG packets of the main segment.
-5. Saving and loading are not checked.
+1. The boss and everything after it are not tested. 8 of the 12 overlays have no known name yet.
+2. One small VU1 program (76684026bdb9bf23, runs once at boot) is interpreted.
+3. `runtime/pad.c` still holds code of the older games (Tenchu intro skip, AUTOPILOT). It does nothing here.
+
+Measured: real time, frames 1-7500: 0 of 7440 frames over 17 ms, 0 sound underruns.
+
+## Things that were wrong once
+
+- **Two cooperative schedulers** (`runtime/cothread.c`): the game switches tasks by loading sp and ra from a task block.
+  Compiled C cannot follow that, so each task has a host fiber. Hooks: 2486d0, 248968, 1bdd38 (HOOKS in recomp_ee.py).
+- **Overlay ends**: an overlay's last function can end in a tail call (`j` + `addiu sp`), not only `jr ra`.
+- **GS read-back**: the last 1 to 7 quadwords come through the VIF1 FIFO without DMA (VIF1_STAT.FDR, `runtime/hw.c`).
+  Without it the game hangs in 260840 (sceGsExecStoreImage), first seen after the first answer to Selphie.
+- **Shadow maps at 2x**: the sampler stepped 1 sample out of the clamp region and read old data at its edge.
+  It showed as a grey and striped patch on the floor. Fixed in `fetchl` (gs_gl.c, shaders/gs_draw.frag).
+- **PDIVW** (MMI2 0x0d) was missing.
+
+## Test runs
+
+- `KH_NOMOVIE=1` cuts every movie to 60 pictures. The timeline is then the same in each run.
+- `PAD_SCRIPT=@<file>` reads the script from a file. The game holds at the last entry until the file has a later one,
+  so new input can be added while it waits. Button names: `circle`, not `o`. Commas: one between entries.
+- Replays are exact: the same script gives the same pictures.
+- VU programs: `tools/vuprogs.py` cuts them out of the ELF and the overlays, `VU_CHECK=1` compares compiled and
+  interpreted runs. To frame 14900: 2,004,784 VU1 and 807,640 VU0 runs, 0 mismatches.
+- Call history: `sed s#build/obj#build/objt#g build.sh` with `OPT="-O1 -DEE_TRACE" EXE=build/kh_trace.exe`.
+- After a change of the draw shader: `tools/vk_shaders_from_gl.py`, then `tools/shaders.py build <glslang>`.
 
 ## Layout of the disc
 

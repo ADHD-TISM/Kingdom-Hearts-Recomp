@@ -14,9 +14,13 @@ for f in ../disc/ov/*.bin; do
 done
 for p in $pids; do wait $p; done
 main "$@"
+mkdir -p gen_vu
 { echo '/* generated */'; echo '#include "ee.h"'
   for f in gen/ovtab_*.c; do n=$(basename "$f" .c); echo "extern const ee_overlay ov_${n#ovtab_};"; done
   echo 'const ee_overlay *const ee_overlays[] = {'
   for f in gen/ovtab_*.c; do n=$(basename "$f" .c); echo "  &ov_${n#ovtab_},"; done
   echo '  0 };'; } > gen/overlays.c.new
 cmp -s gen/overlays.c.new gen/overlays.c && rm gen/overlays.c.new || mv gen/overlays.c.new gen/overlays.c
+# the VU programs: cut out of the same files, then to C
+python -I tools/vuprogs.py gen_vu $ELF ../disc/ov/*.bin
+python -I tools/recomp_vu.py gen_vu/vu1_rec.h gen_vu/vu1_*.bin gen_vu/vu0_*.bin

@@ -1,8 +1,8 @@
 # Kingdom Hearts Recomp
 
-> **Work in progress. Not playable yet.** The game boots, shows its logos and
-> title screen, and the New Game menu answers the controller. Gameplay has not
-> been reached. The opening movie stops the program. There is no release.
+> **Work in progress. No release yet.** The game plays from New Game through the
+> opening movie and the Dive to the Heart, up to the first save point. Later parts
+> are not tested. Nobody has played it by hand yet: all tests so far are scripted.
 
 A native Windows build of **Kingdom Hearts** (PlayStation 2, 2002, USA,
 SLUS-20370). The game's own program is translated to C and compiled for the PC.
@@ -16,12 +16,13 @@ the code from your disc image and generates the C sources on your PC.
 
 | Part | State |
 |---|---|
-| Boot, logos, title screen | Works |
-| New Game menu (difficulty, vibration) | Works |
-| Opening movie | Stops with an error |
-| Gameplay | Not reached |
-| Sound | Not checked |
-| Saving and loading | Not checked |
+| Boot, logos, title screen, New Game menu | Works |
+| Opening movie | Works |
+| Dive to the Heart: weapon choice, fights, crate and door puzzle | Works |
+| Destiny Islands dream, fourth platform | Works |
+| First boss and everything after it | Not tested |
+| Sound | Runs without dropouts; not judged by ear |
+| Saving and loading | Works at the first save point |
 
 ## Building
 

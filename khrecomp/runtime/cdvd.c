@@ -31,8 +31,8 @@ static void img_open(void) {
     if (n % 2352 == 0 && n % 2048 != 0) { sec_size = 2352; sec_off = 24; }
 }
 
-/* read `count` sectors at `lsn` into host memory; missing sectors read as 0 */
-void cdvd_read_host(u32 lsn, u32 count, u8 *dst) {
+/* `count` sectors at `lsn` into host memory; missing sectors read as 0 */
+static void read_image(u32 lsn, u32 count, u8 *dst) {
     img_open();
     if (sec_size == 2048) {
         _fseeki64(img, (long long)lsn * 2048, SEEK_SET);
@@ -55,6 +55,17 @@ void cdvd_read_host(u32 lsn, u32 count, u8 *dst) {
             memset(raw, 0, sizeof raw);
         }
         memcpy(dst + k * 2048, raw + 24, 2048);
+    }
+}
+
+/* KH_NOMOVIE=1 (debug): every movie is 60 pictures long. Its file starts 1, 1, width | height << 16, pictures. */
+void cdvd_read_host(u32 lsn, u32 count, u8 *dst) {
+    static int cut = -1;
+    if (cut < 0) cut = getenv("KH_NOMOVIE") != 0;
+    read_image(lsn, count, dst);
+    if (cut) for (u32 k = 0; k < count; k++) {
+        u32 *h = (u32 *)(dst + k * 2048);
+        if (h[0] == 1 && h[1] == 1 && (h[2] & 0xffff) == 640 && h[3] > 60 && h[3] < 100000 && h[5] == ~0u) { LOG("cdvd: movie at lsn %u cut from %u pictures to 60\n", lsn + k, h[3]); h[3] = 60; }
     }
 }
 

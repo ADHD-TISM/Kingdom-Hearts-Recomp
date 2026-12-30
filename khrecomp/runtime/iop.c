@@ -713,6 +713,9 @@ void iop_import(const char *lib, int idx) {
         case 20: IR[2] = next_request(A0); return;                    /* sceSifGetNextRequest(qd) */
         case 21: if (A0 >= 1 && A0 <= 16) exec_request(&taken[A0 - 1]); IR[2] = 0; return;   /* sceSifExecRequest */
         case 22: rpc_loop(A0); return;
+        case 23:                                                      /* sceSifGetOtherData(rd, EE src, IOP dest, size, mode) */
+            for (u32 o = 0; o < A3; o++) iw8(A2 + o, mr8(A1 + o));
+            IR[2] = 0; return;
         }
     } else if (!strcmp(lib, "cdvdman")) {
         switch (idx) {

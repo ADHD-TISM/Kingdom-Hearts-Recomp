@@ -16,7 +16,7 @@ Function starts come from gen/entries.txt (written by recomp_ee.py). Names come
 from tools/names.txt: one `<hex addr> <name>  # comment` per line. Add names as
 you identify functions; every later run shows them.
 """
-import os, struct, sys, bisect
+import os, re, struct, sys, bisect
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 R = ['zero','at','v0','v1','a0','a1','a2','a3','t0','t1','t2','t3','t4','t5','t6','t7',
@@ -346,8 +346,14 @@ def fmt(ctx, d, res):
 
 def main(argv):
     if len(argv) < 3: print(__doc__); return 1
-    elf = Elf(argv[1])
-    ctx = Ctx(elf, load_entries(argv[1]), load_names())
+    elf = Elf(argv[1]); ents = load_entries(argv[1])
+    if '--ov' in argv:   # a code overlay at 0xf20000 on top of the main program: --ov 0066621e
+        k = argv.index('--ov'); n = argv[k + 1]; del argv[k:k + 2]
+        d = open(os.path.join(HERE, '..', '..', 'disc', 'ov', n + '.bin'), 'rb').read()
+        elf.segs.insert(0, (0xf20000, d))
+        ents += [int(x, 16) for x in re.findall(r"^void ov_\w+_([0-9a-f]{8})\(void\);", open(os.path.join(HERE, "..", "gen", f"ovtab_{n}.c")).read(), re.M)]
+        elf.text = (elf.text[0], 0xf20000 + len(d) & ~3); ents = sorted(set(ents))
+    ctx = Ctx(elf, ents, load_names())
     if argv[2] == '--xref':
         tgt = int(argv[3], 16); span = 1
         if '--span' in argv: span = int(argv[argv.index('--span') + 1], 0)

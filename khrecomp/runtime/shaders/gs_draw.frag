@@ -63,7 +63,11 @@ vec4 fetchl(int l, ivec2 c) {
   c.x = wrapc(c.x, u_wrap.x, rg.x, rg.y, sz.x);
   c.y = wrapc(c.y, u_wrap.y, rg.z, rg.w, sz.y);
   vec4 t;
-  if (l == 0) t = texelFetch(u_tex, clamp(ivec2(vec2(c) * u_tmap.xy + u_tmap.zw) + g_sub, ivec2(0), textureSize(u_tex, 0) - 1), 0);
+  if (l == 0) {
+    ivec4 lim = ivec4(u_wrap.x == 2 ? rg.xy : ivec2(0, u_wrap.x == 3 ? 2047 : sz.x - 1), u_wrap.y == 2 ? rg.zw : ivec2(0, u_wrap.y == 3 ? 2047 : sz.y - 1));
+    ivec2 p = clamp(ivec2(vec2(c) * u_tmap.xy + u_tmap.zw) + g_sub, ivec2(vec2(lim.xz) * u_tmap.xy + u_tmap.zw), ivec2(vec2(lim.yw + 1) * u_tmap.xy + u_tmap.zw) - 1);
+    t = texelFetch(u_tex, clamp(p, ivec2(0), textureSize(u_tex, 0) - 1), 0);
+  }
   else if (l == 1) t = texelFetch(u_mip1, c, 0); else if (l == 2) t = texelFetch(u_mip2, c, 0);
   else if (l == 3) t = texelFetch(u_mip3, c, 0); else if (l == 4) t = texelFetch(u_mip4, c, 0);
   else if (l == 5) t = texelFetch(u_mip5, c, 0); else t = texelFetch(u_mip6, c, 0);

@@ -18,7 +18,4 @@
 !/khrecomp/extra_ov_*.txt
 !/khrecomp/runtime/
 !/khrecomp/tools/
-!/khrecomp/gen_vu/
-/khrecomp/gen_vu/*
-!/khrecomp/gen_vu/*.pcs
 /khrecomp/tools/__pycache__/

@@ -388,6 +388,7 @@ static int dma_chan(u32 off, int *reg) {
     return -1;
 }
 
+static int vif1_fdr;   /* VIF1_STAT.FDR: the FIFO runs from the GS to memory */
 static u32 io_read32_raw(u32 a) {
     u32 pa = a & 0x1fffffff;
     if (pa >= 0x10000000 && pa < 0x10010000) {
@@ -415,6 +416,7 @@ static u32 io_read32_raw(u32 a) {
         case 0xf520: return io_store[0xf590 / 4];
         case 0x3020: return 0;       /* GIF_STAT: idle */
         }
+        if (off == 0x3c00 && vif1_fdr) return 1u << 23 | 8u << 24;   /* data waits in the reversed FIFO */
         if (off >= 0x3800 && off < 0x4000) { u32 vif_reg_read(int, u32); return vif_reg_read(off >= 0x3c00, off & 0x3ff); }
         if (g_log_io) LOG("io: r32 %08x\n", a);
         return io_store[off / 4];
@@ -538,6 +540,7 @@ void io_write32(u32 a, u32 v) {
             if (g_log_io) LOG("io: fifo w32 %08x\n", a);
             return;
         }
+        if (off == 0x3c00) { vif1_fdr = v >> 23 & 1; return; }   /* VIF1_STAT: only FDR can be written */
         if (off >= 0x3800 && off < 0x4000) { void vif_reg_write(int, u32, u32); vif_reg_write(off >= 0x3c00, off & 0x3ff, v); return; }
         if (off == 0x2000) { ipu_write_cmd(v); return; }
         if (off == 0x2010) { ipu_write_ctrl(v); return; }
@@ -608,6 +611,9 @@ void io_read128(u32 a, r128 *v) {
     u32 pa = a & 0x1fffffff;
     memset(v, 0, 16);
     if (pa == 0x10007000) { ipu_fifo_read(v->b); return; }
+    if (pa == 0x10005000 && vif1_fdr) {   /* the last 1-7 quadwords of a GS read-back, which the game takes without DMA */
+        void gs_readback(u8 *dst, u32 n); gst_sync(); gs_readback(v->b, 16); return;
+    }
     if (pa >= 0x10004000 && pa < 0x10008000) return;   /* FIFO reads */
     v->d[0] = io_read64(a);
 }

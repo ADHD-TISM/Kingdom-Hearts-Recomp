@@ -70,7 +70,8 @@ class Raw:
         self.data = open(path, 'rb').read(); self.base = self.pc0 = base
         n = len(self.data) // 4
         w = struct.unpack_from('<%dI' % n, self.data)
-        self.text = (base, base + 4 * max(i for i in range(n) if w[i] == 0x03e00008) + 8)
+        # the last function ends with jr ra, or with a tail call: j + addiu sp,sp,N
+        self.text = (base, base + 4 * max(i for i in range(n - 1) if w[i] == 0x03e00008 or w[i] >> 26 == 2 and w[i + 1] >> 15 == 0x27bd0000 >> 15) + 8)
         self.end = base + len(self.data)
     word = Elf.word
     inside = Elf.inside
@@ -166,7 +167,10 @@ def find_jump_table(exe, i):
     best = None
     for l in luis:
         lo = addius[l.rt].simm if l.rt in addius and addius[l.rt].a > l.a else 0
-        t = table(((l.imm << 16) + lo + lw.simm) & 0xffffffff)
+        base = ((l.imm << 16) + lo + lw.simm) & 0xffffffff
+        t = table(base)
+        if not t and not infer:   # the bound was another test's (0x24eaac): count the table itself
+            infer, n0, n = True, n, 256; t = table(base); infer, n = False, n0
         if t and (best is None or len(t) > len(best)): best = t
     if best: return best
     cands = {lw.rs}
@@ -506,7 +510,7 @@ def cond(i):
 
 # functions that start with a call to the runtime's ee_hook(addr) (runtime/main.c),
 # which may adjust their arguments or run the body itself (a nonzero return skips it)
-HOOKS = set()   # Kingdom Hearts: none yet
+HOOKS = {0x2486d0, 0x248968, 0x1bdd38}   # the game's cooperative schedulers: runtime/cothread.c
 # lui constants the runtime supplies instead (an expression giving the 32-bit value)
 CONST_PATCH = {}
 

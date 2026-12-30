@@ -249,10 +249,19 @@ typedef struct { u64 frame; u16 buttons; u8 sticks; } script_ev;   /* sticks: bi
 static script_ev scripts[2][4096];
 static int nscripts[2] = { -1, -1 };
 
+static const char *script_file;   /* PAD_SCRIPT=@<file>: the game holds at the last entry until the file has a later one */
+
 static void script_load(int port) {
     script_ev *script = scripts[port];
     int nscript = 0;
     const char *s = getenv(port ? "PAD2_SCRIPT" : "PAD_SCRIPT");
+    static char text[65536];
+    if (!port && s && *s == '@') {
+        script_file = s + 1; s = text;
+        FILE *f = fopen(script_file, "rb");
+        text[f ? fread(text, 1, sizeof text - 1, f) : 0] = 0;
+        if (f) fclose(f);
+    }
     while (s && *s && nscript < 4096) {
         char *e; u64 f = strtoull(s, &e, 10);
         if (*e != ':') break;
@@ -271,7 +280,7 @@ static void script_load(int port) {
         if (*s == ',') s++;
     }
     nscripts[port] = nscript;
-    if (nscript) LOG("pad: %d scripted inputs for player %d\n", nscript, port + 1);
+    if (nscript && !script_file) LOG("pad: %d scripted inputs for player %d\n", nscript, port + 1);
 }
 
 static u8 stick(int neg, int pos) { return neg && !pos ? 0x00 : pos && !neg ? 0xff : 0x80; }
@@ -727,6 +736,7 @@ static void ap_record(const pad_in *p) {
 static int read_host(int port, pad_in *p) {
     p->buttons = 0; p->lx = p->ly = p->rx = p->ry = 0x80; memset(p->press, 0, sizeof p->press);
     if (nscripts[port] < 0) script_load(port);
+    if (script_file && !port) while (nscripts[0] < 1 || scripts[0][nscripts[0] - 1].frame <= g_frame) { Sleep(20); script_load(0); }
     for (int i = 0; i < nscripts[port]; i++) if (scripts[port][i].frame <= g_frame) {
         u8 st = scripts[port][i].sticks;
         p->buttons = scripts[port][i].buttons;

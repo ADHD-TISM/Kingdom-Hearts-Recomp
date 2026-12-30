@@ -88,6 +88,7 @@ static void switch_to(int n) {
     if (n == cur) { th[cur].status = TS_RUN; return; }
     thread_t *o = &th[cur], *t = &th[n];
     save_ctx(&o->ctx);
+    o->fiber = GetCurrentFiber();   /* a cooperative task of this thread may be running (cothread.c) */
     if (o->status == TS_RUN) o->status = TS_READY;
     t->status = TS_RUN;
     cur = n;

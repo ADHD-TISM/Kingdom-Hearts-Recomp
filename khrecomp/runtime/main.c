@@ -358,7 +358,6 @@ void ee_bb(u32 a) {
 
 int gs_rowcache_get(u32 bitblt, u32 x0, u32 y, u32 out[32]);
 u32 g_cam_runs;   /* runs of the game's camera update (fn 0x001f02f0): pad.c cam_look writes once per run */
-int ee_hook(u32 a) { (void)a; return 0; }   /* no hooked functions yet: HOOKS in tools/recomp_ee.py */
 
 static void on_exit_report(void) { trace_dump(); fflush(stdout); fflush(stderr); }
 

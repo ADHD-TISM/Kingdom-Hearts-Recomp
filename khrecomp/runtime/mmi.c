@@ -144,6 +144,7 @@ void mmi_exec(u32 w) {
         case 0x09: D = ee.lo; break;
         case 0x0a: for (k = 0; k < 4; k++) { D.h[2*k] = T.h[k]; D.h[2*k+1] = S.h[4+k]; } break;
         case 0x0c: for (k = 0; k < 2; k++) { s64 m = (s64)S.sw[2*k] * T.sw[2*k]; D.sd[k] = m; ee.lo.sd[k] = sx32((u32)m); ee.hi.sd[k] = sx32((u32)(m >> 32)); } break;
+        case 0x0d: for (k = 0; k < 2; k++) ee_div(S.w[2*k], T.w[2*k], k); break;   /* PDIVW */
         case 0x0e: D.d[0] = T.d[0]; D.d[1] = S.d[0]; break;
         case 0x10: case 0x1c: {   /* PMADDH / PMULTH: 8 signed halfword products. Products 0,1,4,5 go to
                                      LO words 0-3, products 2,3,6,7 to HI words 0-3 (PMADDH adds to what is

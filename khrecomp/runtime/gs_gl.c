@@ -552,7 +552,11 @@ static const char *fs_src =
     "  c.x = wrapc(c.x, u_wrap.x, rg.x, rg.y, sz.x);\n"
     "  c.y = wrapc(c.y, u_wrap.y, rg.z, rg.w, sz.y);\n"
     "  vec4 t;\n"
-    "  if (l == 0) t = texelFetch(u_tex, clamp(ivec2(vec2(c) * u_tmap.xy + u_tmap.zw) + g_sub, ivec2(0), textureSize(u_tex, 0) - 1), 0);\n"
+    "  if (l == 0) {\n"   /* g_sub can be negative: it must not leave the clamp region (Kingdom Hearts' shadow map has a dirty line just outside it) */
+    "    ivec4 lim = ivec4(u_wrap.x == 2 ? rg.xy : ivec2(0, u_wrap.x == 3 ? 2047 : sz.x - 1), u_wrap.y == 2 ? rg.zw : ivec2(0, u_wrap.y == 3 ? 2047 : sz.y - 1));\n"
+    "    ivec2 p = clamp(ivec2(vec2(c) * u_tmap.xy + u_tmap.zw) + g_sub, ivec2(vec2(lim.xz) * u_tmap.xy + u_tmap.zw), ivec2(vec2(lim.yw + 1) * u_tmap.xy + u_tmap.zw) - 1);\n"
+    "    t = texelFetch(u_tex, clamp(p, ivec2(0), textureSize(u_tex, 0) - 1), 0);\n"
+    "  }\n"
     "  else if (l == 1) t = texelFetch(u_mip1, c, 0); else if (l == 2) t = texelFetch(u_mip2, c, 0);\n"
     "  else if (l == 3) t = texelFetch(u_mip3, c, 0); else if (l == 4) t = texelFetch(u_mip4, c, 0);\n"
     "  else if (l == 5) t = texelFetch(u_mip5, c, 0); else t = texelFetch(u_mip6, c, 0);\n"
@@ -2001,10 +2005,11 @@ static void gsgl_flush_(void) {
         }
     }
     if (g_log_gs > 1)
-        LOG("gs: batch %u verts prim %u fb %x/%u/%x msk %x tme %u tex %x/%u/%x %ux%u fst %u tfx %u mag %u min %u abe %u(%u%u%u%u) z %u/%u/%u sc %u,%u-%u,%u v0 %.1f,%.1f c %02x%02x%02x%02x st %.3f,%.3f,%.3f\n",
+        LOG("gs: batch %u verts prim %u fb %x/%u/%x msk %x tme %u tex %x/%u/%x %ux%u fst %u tfx %u mag %u min %u abe %u(%u%u%u%u) z %u/%u/%u sc %u,%u-%u,%u v0 %.1f,%.1f c %02x%02x%02x%02x st %.3f,%.3f,%.3f wrap %u,%u region %u-%u,%u-%u\n",
             n, st.prim, st.fbp, st.fbw, st.fpsm, st.fbmsk, st.tme, st.tbp, st.tbw, st.tpsm, 1u << st.tw, 1u << st.th, st.fst, st.tfx, st.mmag, st.mmin,
             st.abe, st.alpha_a, st.alpha_b, st.alpha_c, st.alpha_d, st.zbp, st.ztst, st.zmsk, st.scx0, st.scy0, st.scx1, st.scy1,
-            vb[0].x, vb[0].y, vb[0].r, vb[0].g, vb[0].b, vb[0].a, vb[0].s, vb[0].t, vb[0].q);
+            vb[0].x, vb[0].y, vb[0].r, vb[0].g, vb[0].b, vb[0].a, vb[0].s, vb[0].t, vb[0].q,
+            st.wms, st.wmt, st.minu, st.maxu, st.minv, st.maxv);
     if (g_log_gs > 1 && st.tme && st.mxl)
         LOG("gs:   mip mxl %u mmin %u mmag %u lcm %u l %u k %03x  levels %x/%u %x/%u %x/%u %x/%u\n", st.mxl, st.mmin, st.mmag, st.lcm, st.mipl, st.mipk,
             st.miptbp[0], st.miptbw[0], st.miptbp[1], st.miptbw[1], st.miptbp[2], st.miptbw[2], st.miptbp[3], st.miptbw[3]);

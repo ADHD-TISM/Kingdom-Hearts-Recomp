@@ -1,11 +1,11 @@
 """Stack PPM screenshots (GS_SHOT) into one PNG contact sheet. Stdlib only.
 usage: python -I tools/sheet.py OUT.png COLS FILE.ppm [FILE.ppm ...]"""
-import os, struct, sys, zlib
+import re, os, struct, sys, zlib
 DIV = int(os.environ.get('SHEET_DIV', '1'))
 
 def read_ppm(p):
     d = open(p, 'rb').read()
-    parts = d.split(None, 4)
+    parts = re.match(rb"(P6)\s+(\d+)\s+(\d+)\s+(\d+)\s", d); parts = [*parts.groups(), d[parts.end():]]   # pixels may start with a white-space byte
     w, h = int(parts[1]), int(parts[2])
     px = parts[4][:w * h * 3]
     if DIV > 1:   # SHEET_DIV=N: keep every Nth pixel and line (big sheets do not open in the viewer)
