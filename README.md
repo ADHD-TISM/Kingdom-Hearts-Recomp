@@ -1,0 +1,51 @@
+# Kingdom Hearts Recomp
+
+> **Work in progress. Not playable yet.** The game boots, shows its logos and
+> title screen, and the New Game menu answers the controller. Gameplay has not
+> been reached. The opening movie stops the program. There is no release.
+
+A native Windows build of **Kingdom Hearts** (PlayStation 2, 2002, USA,
+SLUS-20370). The game's own program is translated to C and compiled for the PC.
+It is not an emulator: the game code runs natively, and a small runtime stands in
+for the PS2 hardware. Graphics run on your GPU through OpenGL or Vulkan.
+
+**No game data is included.** You need your own copy of the game. The build reads
+the code from your disc image and generates the C sources on your PC.
+
+## State
+
+| Part | State |
+|---|---|
+| Boot, logos, title screen | Works |
+| New Game menu (difficulty, vibration) | Works |
+| Opening movie | Stops with an error |
+| Gameplay | Not reached |
+| Sound | Not checked |
+| Saving and loading | Not checked |
+
+## Building
+
+Tools: Git Bash, Python 3, and clang (llvm-mingw) on the PATH. The disc image must
+be the USA version 1.01 (SLUS-20370), as an `.iso`.
+
+    sh khrecomp/tools/setup.sh "<your image.iso>"
+    sh khrecomp/build.sh
+    khrecomp/build/kh.exe --image "<your image.iso>" disc
+
+The first command extracts the boot files to `disc/` and writes the C code to
+`khrecomp/gen/`. Do not share either folder: they hold the game's own code.
+
+`khrecomp/NOTES.md` has the technical notes and the open items.
+
+## Credits
+
+The runtime started as a copy of the
+[Primal Recomp](https://github.com/ADHD-TISM/Primal-Recomp) runtime. Third-party
+code is listed in `khrecomp/THIRD_PARTY_LICENSES.txt`.
+
+Kingdom Hearts is a trademark of its owners. This project is not affiliated with
+or endorsed by Disney, Square Enix or Sony.
+
+## License
+
+MIT, for the code in this repository only. See `LICENSE`.

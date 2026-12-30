@@ -1,0 +1,24 @@
+# Whitelist: only the project's own source is tracked.
+# Never commit game data: the disc, the game image, generated code (gen*/ embed
+# or translate game code), extracted IOP modules, VU1 code snapshots, builds,
+# logs, screenshots.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/khrecomp/
+
+/khrecomp/*
+!/khrecomp/NOTES.md
+!/khrecomp/build.sh
+!/khrecomp/THIRD_PARTY_LICENSES.txt
+!/khrecomp/build_trace.sh
+!/khrecomp/regen.sh
+!/khrecomp/extra_ee.txt
+!/khrecomp/extra_ov_*.txt
+!/khrecomp/runtime/
+!/khrecomp/tools/
+!/khrecomp/gen_vu/
+/khrecomp/gen_vu/*
+!/khrecomp/gen_vu/*.pcs
+/khrecomp/tools/__pycache__/
