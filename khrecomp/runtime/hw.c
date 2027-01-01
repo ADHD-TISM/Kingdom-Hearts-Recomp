@@ -389,6 +389,16 @@ static int dma_chan(u32 off, int *reg) {
 }
 
 static int vif1_fdr;   /* VIF1_STAT.FDR: the FIFO runs from the GS to memory */
+/* a bad pointer in the game. 40 lines at most: one broken loop wrote 180 MB of log. The first one shows the callers. */
+static void log_unmapped(const char *what, u32 a, u32 v) {
+    static int n; if (n >= 40) return;
+    LOG("io: %s unmapped %08x (value %08x) at frame %llu, ra %08x%s\n", what, a, v, (unsigned long long)g_frame, GW(31), ++n == 40 ? ", not logged again" : "");
+    if (n == 1) for (u32 sp = GW(29) & ~7u, k = 0, m = 0; k < 256 && m < 16; k++, sp += 8) {
+        u32 w = sp < 0x1fffff0 ? mr32(sp) : 0;
+        if (w > 0x100000 && w < 0x26d128 && !(w & 3) && (mr32(w - 8) >> 26 == 3 || (mr32(w - 8) & 0xfc00003f) == 9)) { LOG("io:   stack %08x: return to %08x\n", sp, w); m++; }
+    }
+}
+
 static u32 io_read32_raw(u32 a) {
     u32 pa = a & 0x1fffffff;
     if (pa >= 0x10000000 && pa < 0x10010000) {
@@ -430,7 +440,7 @@ static u32 io_read32_raw(u32 a) {
         return (u32)gs_priv[(pa >> 4) & 0x1f];
     }
     if (pa >= 0x1fc00000 && pa < 0x20000000) return 0;
-    LOG("io: r32 unmapped %08x\n", a);
+    log_unmapped("r32", a, 0);
     return 0;
 }
 
@@ -586,7 +596,7 @@ void io_write32(u32 a, u32 v) {
         gs_priv[(pa >> 4) & 0x1f] = (gs_priv[(pa >> 4) & 0x1f] & ~0xffffffffull) | v;
         return;
     }
-    LOG("io: w32 unmapped %08x = %08x\n", a, v);
+    log_unmapped("w32", a, v);
 }
 
 u64 io_read64(u32 a) {

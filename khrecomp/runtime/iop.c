@@ -449,6 +449,25 @@ static int take_request(u32 qd, irequest *out) {
     return 0;
 }
 
+/* LIBSSL command 47 (slot): play this music slot when the other one ends. The driver starts it only when the other
+ * track ends by itself; a fade-out that ends after the command drops it, and the scene then waits for ever (command
+ * 48). On a PS2 the slow disc hides this: the fade is over before the command comes. So a dropped command is sent
+ * again. Slots: 180 bytes, +0 tracks that play, +10 music number. */
+static void music_next(const iserver *s, u32 fn) {
+    static int next = -1; static u16 num; static u64 at;
+#define SLOT(k) (0x00120350u + 180u * (u32)(k))
+    if (fn == 47) { next = (int)(ir32(s->buf) & 1); num = ir16(SLOT(next) + 10); at = g_frame; return; }
+    if (next < 0 || g_frame - at < 4) return;
+    if (ir8(SLOT(next)) || ir16(SLOT(next) + 10) != num) { next = -1; return; }   /* it plays, or other music was loaded */
+    if (ir8(SLOT(1 - next))) return;                                              /* the other one still plays */
+    u32 keep = ir32(s->buf), sp = IR[29], ra = IR[31];
+    LOG("sound: music %u starts now (its start was lost in a fade-out), frame %llu\n", num, (unsigned long long)g_frame);
+    iw32(s->buf, (u32)next); A0 = 47; A1 = s->buf; A2 = 4;
+    iop_call(s->func);
+    iw32(s->buf, keep); IR[29] = sp; IR[31] = ra; at = g_frame;
+#undef SLOT
+}
+
 /* run one request through its server function and answer the EE */
 static void exec_request(const irequest *rp) {
     irequest r = *rp;
@@ -457,6 +476,7 @@ static void exec_request(const irequest *rp) {
     if (!s) return;
     if (g_log_sys) LOG("iop: rpc sid=%x fn=%u size=%u frame %llu : %08x %08x %08x %08x\n", r.sid, r.fn, r.size, (unsigned long long)g_frame,
                        ir32(s->buf), ir32(s->buf + 4), ir32(s->buf + 8), ir32(s->buf + 12));
+    if (r.sid == 0x11) music_next(s, r.fn);
     u32 sp = IR[29], ra = IR[31];
     A0 = r.fn; A1 = s->buf; A2 = r.size;
     iop_call(s->func);

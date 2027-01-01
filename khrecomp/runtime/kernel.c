@@ -129,6 +129,13 @@ static void run_handler(u32 fn, u32 gp, u32 a0, u32 a1, u32 a2) {
     load_ctx(&save);
 }
 
+/* debug (KH_TOUR): a game function, called as an interrupt handler would be */
+void kernel_call(u32 fn, u32 a0, u32 a1, u32 a2, u32 a3) {
+    ctx_t save; save_ctx(&save);
+    GD(7) = a3; run_handler(fn, GW(28), a0, a1, a2);
+    load_ctx(&save);
+}
+
 void kernel_run_intc_handlers(int cause) { pending_intc |= 1u << cause; ee.next_event = 0; }
 void kernel_run_dmac_handlers(int ch)    { pending_dmac |= 1u << ch;    ee.next_event = 0; }
 

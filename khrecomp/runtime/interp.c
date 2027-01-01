@@ -265,7 +265,7 @@ void ee_interp(u32 pc) {
             if (RS == 31) return;
             /* a switch jump stays in this function; a known function is a tail call */
             if (ee_lookup(t & 0x1fffffff)) { ee_call(t); return; }
-            if (!interp_plausible(t & 0x1fffffff)) { ee_bad(t, 0); return; }
+            if (!interp_plausible_loaded(t & 0x1fffffff)) { ee_bad(t, 0); return; }
             pc = t & 0x1fffffff; break;
         }
         case J: case JAL: {

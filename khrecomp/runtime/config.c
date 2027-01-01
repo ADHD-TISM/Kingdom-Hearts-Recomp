@@ -20,11 +20,12 @@ bmx2_cfg g_cfg = {
     .scale = 0, .window_w = 0, .window_h = 0, .fullscreen = 0, .stretch = 0, .filter = FILTER_SMOOTH,
     .frame_limit = 1, .vsync = 1, .gamepad = 1, .deadzone = -1, .pad2 = 1, .rumble = 1, .mouse_look = 0, .mouse_sens = 4,
     .keys = KEY_DEFAULTS,
+/* the game turns its camera with L2 and R2 only and does not read the right stick's left and right: the stick does both */
 #define PAD_DEFAULTS { \
         [CFG_UP] = { PS_DUP }, [CFG_DOWN] = { PS_DDOWN }, [CFG_LEFT] = { PS_DLEFT }, [CFG_RIGHT] = { PS_DRIGHT }, \
         [CFG_START] = { PS_START }, [CFG_SELECT] = { PS_BACK }, [CFG_CROSS] = { PS_A }, [CFG_CIRCLE] = { PS_B }, \
         [CFG_SQUARE] = { PS_X }, [CFG_TRIANGLE] = { PS_Y }, [CFG_L1] = { PS_LB }, [CFG_R1] = { PS_RB }, \
-        [CFG_L2] = { PS_LT }, [CFG_R2] = { PS_RT }, [CFG_L3] = { PS_LS }, [CFG_R3] = { PS_RS }, \
+        [CFG_L2] = { PS_LT, PS_RSL }, [CFG_R2] = { PS_RT, PS_RSR }, [CFG_L3] = { PS_LS }, [CFG_R3] = { PS_RS }, \
         [CFG_LS_UP] = { PS_LSU }, [CFG_LS_DOWN] = { PS_LSD }, [CFG_LS_LEFT] = { PS_LSL }, [CFG_LS_RIGHT] = { PS_LSR }, \
         [CFG_RS_UP] = { PS_RSU }, [CFG_RS_DOWN] = { PS_RSD }, [CFG_RS_LEFT] = { PS_RSL }, [CFG_RS_RIGHT] = { PS_RSR } }
     .padmap = PAD_DEFAULTS,
@@ -55,13 +56,13 @@ static const char *const ctl_label[CFG_NKEYS] = {
     "Left stick up", "Left stick down", "Left stick left", "Left stick right",
     "Right stick up", "Right stick down", "Right stick left", "Right stick right",
 };
-/* what each control does in the game: the US manual, pages 14, 15 and 23 to 28 (exploring / combat). It never names L3 */
+/* what each control does in the game: tried one by one on the fourth platform (2026-12-30); "-" = nothing seen there */
 static const char *const action_label[CFG_NKEYS] = {
-    "Undine form", "Djinn form", "Ferai form", "Wraith form", "Pause / Map", "Switch character",
-    "Action / Change target", "Form ability / Stone", "Next action / End combat", "Help / Taunt",
-    "Start combat / Spin attack", "Head look / Block", "Left attack", "Right attack", "L3 (not in the manual)", "Reset combat camera",
+    "Command menu up", "Command menu down", "-", "-", "Menu", "First-person view",
+    "Confirm / Attack", "Jump / Back", "-", "-",
+    "-", "Lock on", "Camera left / Target", "Camera right / Target", "-", "Confirm command",
     "Move forward", "Move back", "Move left", "Move right",
-    "Look down", "Look up", "Look right", "Look left",   /* the game turns the view against the stick (tested; its Camera Pan and Tilt set to Normal) */
+    "Command menu up", "Command menu down", "-", "-",
 };
 const char *cfg_action_label(int b) { return b >= 0 && b < CFG_NKEYS ? action_label[b] : "?"; }
 const char *cfg_source_name(int s) { return s > 0 && s < PS_N ? src_name[s] : "none"; }

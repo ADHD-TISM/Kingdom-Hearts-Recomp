@@ -798,6 +798,16 @@ static int read_host(int port, pad_in *p) {
     return 1;
 }
 
+/* one stick as four amounts in PS_ order: up, down, left, right. XInput y: up is positive */
+static void stick_dirs(int sx, int sy, float dz, u8 *v) {
+    float x = sx / 32767.f, y = sy / 32767.f, m = sqrtf(x * x + y * y);
+    if (m <= dz) return;
+    float s = (m - dz) / (0.95f - dz); s = (s > 1.f ? 1.f : s) * 255.f / m;
+    int h = (int)lrintf(x * s), u = (int)lrintf(y * s);
+    if (u > 0) v[0] = (u8)u; else v[1] = (u8)-u;
+    if (h < 0) v[2] = (u8)-h; else v[3] = (u8)h;
+}
+
 /* every Xbox input as 0..255 (config.h PS_): buttons 0 or 255, triggers as read,
    stick directions past the dead zone (so a resting stick does not override the
    keyboard) as the distance from the centre */
@@ -810,16 +820,10 @@ static void pad_sources(const xi_state *x, u8 v[PS_N]) {
     };
     for (unsigned k = 0; k < sizeof bt / sizeof bt[0]; k++) if (x->g.buttons & bt[k].xb) v[bt[k].s] = 255;
     v[PS_LT] = x->g.lt; v[PS_RT] = x->g.rt;
-    /* past the deadzone the travel is rescaled to 1..255: the raw value (r >> 7) jumped
-       from 0 to ~61 at the deadzone edge, a 30-count step in the PS2 axis (Codex) */
-#define DIR(raw, dz, neg, pos) do { int r_ = (raw); if (r_ < -32767) r_ = -32767; \
-        if (r_ > (dz)) v[pos] = (u8)(1 + (r_ - (dz)) * 254 / (32767 - (dz))); \
-        else if (r_ < -(dz)) v[neg] = (u8)(1 + (-r_ - (dz)) * 254 / (32767 - (dz))); } while (0)
-    /* the dead zone: XInput's own values, or the deadzone setting (percent of the travel) for both sticks */
-    int dl = g_cfg.deadzone < 0 ? 7849 : g_cfg.deadzone * 32767 / 100, dr = g_cfg.deadzone < 0 ? 8689 : dl;
-    DIR(x->g.lx, dl, PS_LSL, PS_LSR); DIR(x->g.ly, dl, PS_LSD, PS_LSU);   /* XInput y: up is positive */
-    DIR(x->g.rx, dr, PS_RSL, PS_RSR); DIR(x->g.ry, dr, PS_RSD, PS_RSU);
-#undef DIR
+    /* a round dead zone (XInput's own size, or the deadzone setting in percent), then the travel is rescaled to 0..255
+       and full from 95%: many sticks do not reach their edge. Round, so a diagonal keeps its angle and its strength */
+    float dl = g_cfg.deadzone < 0 ? 7849 / 32767.f : g_cfg.deadzone / 100.f, dr = g_cfg.deadzone < 0 ? 8689 / 32767.f : dl;
+    stick_dirs(x->g.lx, x->g.ly, dl, &v[PS_LSU]); stick_dirs(x->g.rx, x->g.ry, dr, &v[PS_RSU]);
 }
 /* how far an input must go to count as a press of a PS2 button */
 static int press_threshold(int s) {
@@ -848,12 +852,17 @@ static void gamepad_in(pad_in *p, const xi_state *xp) {
             if (s > PS_NONE && s < PS_N && v[s] > d[i]) d[i] = v[s];
         }
     }
-#define AX(neg, pos) ({ int a_ = 128 + ((int)(pos) - (int)(neg)) * 128 / 255; a_ < 0 ? 0 : a_ > 255 ? 255 : a_; })
+/* the game cuts its own dead zone (GAME_DZ of 127.5, 0x002c0060, fn 0011eed0) off each axis and rescales the rest: start
+   past it, so it sees the stick's real angle and strength. Under 8% an axis stays at rest: a push up is only up */
+#define GAME_DZ 60.f
+#define AX(neg, pos) ({ int n_ = (int)(pos) - (int)(neg), m_ = abs(n_); float o_ = m_ < 20 ? 0.f : GAME_DZ + (127.5f - GAME_DZ) * m_ / 255.f; \
+        int a_ = (int)lrintf(127.5f + (n_ < 0 ? -o_ : o_)); a_ < 0 ? 0 : a_ > 255 ? 255 : a_; })
     if (d[0] || d[1]) p->ly = (u8)AX(d[0], d[1]);   /* PS2 y: 0 is up */
     if (d[2] || d[3]) p->lx = (u8)AX(d[2], d[3]);
     if (d[4] || d[5]) p->ry = (u8)AX(d[4], d[5]);
     if (d[6] || d[7]) p->rx = (u8)AX(d[6], d[7]);
 #undef AX
+#undef GAME_DZ
 }
 
 /* menu.c (remapping): the Xbox input player 1 presses hardest now, PS_NONE if none.

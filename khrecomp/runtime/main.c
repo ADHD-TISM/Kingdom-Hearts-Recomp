@@ -215,6 +215,26 @@ void ee_fallthrough(u32 pc) {
 }
 void ee_break(u32 pc, u32 code) { LOG("ee: break %u at %08x\n", code, pc); }
 
+/* kh.exe opened without arguments (a double-click): the game folder is this one or, from khrecomp/build, ../../disc */
+static int is_file(const char *p) { DWORD a = GetFileAttributesA(p); return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY); }
+static char exe_dir[4 * MAX_PATH];
+static const char *find_disc(void) {
+    static char dir[5 * MAX_PATH]; char elf[6 * MAX_PATH];
+    if (is_file(elf_name)) return ".";
+    snprintf(dir, sizeof dir, "%s..\\..\\disc", exe_dir);
+    snprintf(elf, sizeof elf, "%s\\%s", dir, elf_name);
+    return is_file(elf) ? dir : ".";
+}
+/* the image without --image: beside the game folder, in it, in the disc's own folder, or beside kh.exe */
+static void find_image(void) {
+    extern const char *g_disc_image; static char p[5 * MAX_PATH];
+    const char *dirs[] = { "..\\", "", "..\\Kingdom Hearts (USA)\\", exe_dir };
+    for (int i = 0; i < 4; i++) {
+        snprintf(p, sizeof p, "%sSLUS-20370 (1.01).iso", dirs[i]);
+        if (is_file(p)) { g_disc_image = p; return; }
+    }
+}
+
 static void load_elf(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) {
@@ -379,10 +399,35 @@ void check_frame_limit(void) {
         if (k < n && at[k] == g_frame) { char nm[40]; snprintf(nm, sizeof nm, "ee_%llu.bin", (unsigned long long)g_frame);
             FILE *f = fopen(nm, "wb"); if (f) { fwrite(ee_ram, 1, sizeof ee_ram, f); fclose(f); } k++; }
     }
+    {   /* KH_TOUR=<world>:<entrance>-<last>[:<frames each>[:<first frame>]] (debug, numbers in decimal): goes from
+           entrance to entrance by the game's own functions. Load a save first. */
+        static int on = -1, w, e, last, each = 200, first = 3600;
+        if (on < 0) { const char *t = getenv("KH_TOUR"); on = t && sscanf(t, "%d:%d-%d:%d:%d", &w, &e, &last, &each, &first) >= 3; }
+        #define TW(a) (*(u32 *)(ee_ram + (a)))
+        if (on && g_frame >= (u64)first && (g_frame - first) % each == 0) {
+            if (g_frame > (u64)first) LOG("tour: world %u room %u set %u, state %u, at %.0f %.0f %.0f\n", TW(0x2b6568), TW(0x2b6570), TW(0x2b656c), TW(0x2b6220), *(float *)(ee_ram + 0x2c08f0), *(float *)(ee_ram + 0x2c08f4), *(float *)(ee_ram + 0x2c08f8));
+            if (e > last) { on = 0; max_frames = g_frame; }
+            else { LOG("tour: to world %d entrance %d, frame %llu\n", w, e, (unsigned long long)g_frame);
+                extern void kernel_call(u32 fn, u32 a0, u32 a1, u32 a2, u32 a3);
+                if (getenv("KH_TOUR_ROOMS")) kernel_call(0x112758, w, e++, atoi(getenv("KH_TOUR_ROOMS")), -1);   /* rooms instead of entrances; its value = the set */
+                else if (TW(0x2b6568) != (u32)w) kernel_call(0x112758, w, 0, 0, e++);   /* the event script's map jump */
+                else kernel_call(0x1127c8, e++, 0, 0, 0); }                        /* a door */
+        }
+        #undef TW
+    }
+    {   /* KH_CALL=<frame>:<function hex>[:a0:a1:a2:a3][,...] (debug): calls game functions, in order, e.g. 112990 = to the world map */
+        static const char *c; static int init; u32 fr, f = 0, a[4] = {0};
+        if (!init) { init = 1; c = getenv("KH_CALL"); }
+        if (c && sscanf(c, "%u:%x:%x:%x:%x:%x", &fr, &f, a, a + 1, a + 2, a + 3) >= 2 && g_frame >= fr) {
+            extern void kernel_call(u32 fn, u32 a0, u32 a1, u32 a2, u32 a3);
+            c = strchr(c, ','); if (c) c++;
+            LOG("call: %08x at frame %llu\n", f, (unsigned long long)g_frame); kernel_call(f, a[0], a[1], a[2], a[3]);
+        }
+    }
     if (max_frames && g_frame >= max_frames) {
         extern void kernel_dump(void);
         LOG("frame limit reached\n"); kernel_dump(); ipu_stats();
-        if (getenv("EE_DUMP")) { FILE *f = fopen(getenv("EE_DUMP"), "wb"); if (f) { fwrite(ee_ram, 1, 32 << 20, f); fclose(f); } }
+        if (getenv("EE_DUMP")) { FILE *f = fopen(getenv("EE_DUMP"), "wb"); if (f) { fwrite(ee_ram, 1, 32 << 20, f); fwrite(iop_ram, 1, 2 << 20, f); fclose(f); } }   /* EE RAM, then IOP RAM */
         gst_sync(); gst_stats();
         { void gsgl_stats(void), vif_stats(void), vu_stats(void), gs_clut_stats(void); gsgl_stats(); gs_clut_stats(); vif_stats(); vu_stats(); spu2_stats(); }
         { extern u64 n_poll_skips, n_poll_skipped_cycles;
@@ -424,7 +469,7 @@ static void rotate_logs(void) {
 
 int main(int argc, char **argv) {
     log_privacy_init();   /* before anything is logged or another thread starts */
-    const char *disc = ".";
+    const char *disc = NULL; int image_given = 0;
     int gs_scale = 2, scale_given = 0;
     int log_level_cli = -1;   /* --log-level normal|verbose */
     for (int i = 1; i < argc; i++) {
@@ -452,7 +497,7 @@ int main(int argc, char **argv) {
             static char full[4 * MAX_PATH]; extern const char *g_disc_image;
             DWORD n = GetFullPathNameA(argv[++i], sizeof full, full, NULL);
             if (n == 0 || n >= sizeof full) { LOG("disc image path too long: %s\n", argv[i]); return 1; }
-            g_disc_image = full;
+            g_disc_image = full; image_given = 1;
         }
         else if (!strcmp(argv[i], "--log-vif") && i + 1 < argc) { extern int g_log_vif; g_log_vif = atoi(argv[++i]); }
         else if (!strcmp(argv[i], "--log-gs") && i + 1 < argc) { extern int g_log_gs; g_log_gs = atoi(argv[++i]); }
@@ -463,7 +508,13 @@ int main(int argc, char **argv) {
     atexit(on_exit_report);
     { void prof_init(void); prof_init(); }
     watch_setup();
+    {
+        DWORD n = GetModuleFileNameA(NULL, exe_dir, sizeof exe_dir); char *e = n && n < sizeof exe_dir ? strrchr(exe_dir, '\\') : NULL;
+        if (e) e[1] = 0; else exe_dir[0] = 0;
+    }
+    if (!disc) disc = find_disc();
     if (!SetCurrentDirectoryA(disc)) { LOG("cannot enter disc folder %s\n", disc); return 1; }
+    if (!image_given) find_image();
     /* above normal: background work (builds, other programs) must not take the
        EE and graphics threads' time; frames late by that were audio underruns */
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);

@@ -1,8 +1,8 @@
 # Kingdom Hearts Recomp
 
 > **Work in progress. No release yet.** The game plays from New Game through the
-> opening movie and the Dive to the Heart, up to the first save point. Later parts
-> are not tested. Nobody has played it by hand yet: all tests so far are scripted.
+> opening movie, the Dive to the Heart and its boss, to the first free play on
+> Destiny Islands. Later parts are not tested.
 
 A native Windows build of **Kingdom Hearts** (PlayStation 2, 2002, USA,
 SLUS-20370). The game's own program is translated to C and compiled for the PC.
@@ -20,7 +20,9 @@ the code from your disc image and generates the C sources on your PC.
 | Opening movie | Works |
 | Dive to the Heart: weapon choice, fights, crate and door puzzle | Works |
 | Destiny Islands dream, fourth platform | Works |
-| First boss and everything after it | Not tested |
+| First boss, scenes after it, start of Destiny Islands | Works |
+| Everything after that | Not tested |
+| Controllers | Xbox pads are read. Other pads need `SDL3.dll` next to `kh.exe`; not tested by hand |
 | Sound | Runs without dropouts; not judged by ear |
 | Saving and loading | Works at the first save point |
 
